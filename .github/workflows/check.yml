@@ -1,5 +1,5 @@
 name: Validate
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -20,3 +20,5 @@ jobs:
       - run: python -m unittest -v
       - run: python demo.py
       - run: framemanifest sample/scene.json --json
+      - run: framemanifest sample/scene.json --shots-csv shots.csv --html report.html
+      - run: framemanifest-sequence sample ball- 1 4 --digits 3 --check

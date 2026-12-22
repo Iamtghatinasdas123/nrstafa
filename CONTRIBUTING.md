@@ -4,7 +4,7 @@ Start by running the demo and `python -m unittest -v`. For a bug, include the co
 
 ## Small contributions
 
-- Add a test for indexed PNGs that use a palette transparency entry. Include one opaque control.
+- Add a test for animated PNG rejection using two synthetic frames. Include a static control.
 - Add a tested example for a render numbered from zero with a missing first frame. Preserve one-based shot timing.
 - Document a reproducible export recipe from a specific animation editor. Include the editor version and filename pattern.
 

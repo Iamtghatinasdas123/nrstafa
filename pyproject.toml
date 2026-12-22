@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "framemanifest"
-version = "0.2.0"
+version = "0.3.0"
 description = "Check PNG assets and shot continuity before animation handoff"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,5 +14,11 @@ license = {file = "LICENSE"}
 [project.scripts]
 framemanifest = "framemanifest:main"
 
+framemanifest-sequence = "framemanifest_sequence:main"
+
+[project.urls]
+Source = "https://github.com/Iamtghatinasdas123/nrstafa"
+Issues = "https://github.com/Iamtghatinasdas123/nrstafa/issues"
+
 [tool.setuptools]
-py-modules = ["framemanifest"]
+py-modules = ["framemanifest", "framemanifest_sequence", "framemanifest_reports"]

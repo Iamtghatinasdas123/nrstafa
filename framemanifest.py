@@ -1,5 +1,7 @@
 """Check animation handoffs before compositing."""
 import argparse
+import csv
+from framemanifest_reports import read_shots, write_html
 import json
 from pathlib import Path, PureWindowsPath
 
@@ -118,16 +120,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--shots-csv", type=Path, help="override shots for this run")
+    parser.add_argument("--html", type=Path, help="write a new offline report")
     args = parser.parse_args(argv)
     try:
         data = json.loads(args.manifest.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+        if args.shots_csv and isinstance(data, dict):
+            data["shots"] = read_shots(args.shots_csv)
         errors = validate(data, args.manifest.parent)
         status = int(bool(errors))
-    except (OSError, ValueError, RecursionError) as exc:
+    except (OSError, ValueError, RecursionError, csv.Error) as exc:
         errors, status = [str(exc)], 2
     report = {"ok": not errors, "errors": errors}
     if not errors:
         report["seconds"] = data["frames"] / data["fps"]
+    if args.html:
+        try:
+            write_html(args.html, report)
+        except OSError as exc:
+            report["ok"] = False
+            errors.append(f"cannot write report: {exc}")
+            status = 2
     if args.json:
         print(json.dumps(report))
     elif errors:
