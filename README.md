@@ -7,6 +7,8 @@ Catch broken PNG exports before they reach compositing. FrameManifest checks the
 ## Try it in a fresh checkout
 
 ```sh
+git clone https://github.com/Iamtghatinasdas123/nrstafa.git FrameManifest
+cd FrameManifest
 python -m pip install .
 python demo.py
 framemanifest sample/scene.json
