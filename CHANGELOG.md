@@ -1,5 +1,12 @@
 # Change history
 
+## 0.4.0
+
+- Check numbered filenames offline with a standalone browser inspector.
+- Export missing filenames for rerendering or a JSON manifest for deeper checks.
+- Validate the browser-to-Python handoff and exercise uploads and downloads in Chromium.
+- Add a pre-commit hook for projects that keep a manifest in version control.
+
 ## 0.3.0
 
 - Check numbered PNG folders directly with `framemanifest-sequence --check`. The original `python sequence.py` command still works from a checkout.

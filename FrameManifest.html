@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FrameManifest | Sequence inspector</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:4vw;background:#f3f4ef;color:#172d31;font:16px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #bccbc6;padding-bottom:16px}
+header strong{font-size:21px;letter-spacing:-.7px}
+small,summary{color:#486062}h1{font-size:clamp(34px,5vw,60px);margin:28px 0 4px;letter-spacing:-.05em;line-height:1.1}
+p{margin:8px 0 22px}section{background:white;border:1px solid #d4ddd7;border-radius:16px;padding:clamp(16px,3vw,30px);margin:18px 0}
+button,input{font:inherit;padding:10px;border:1px solid #8fa5a0;border-radius:8px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}button:hover{box-shadow:0 0 0 2px #91bfb7}
+.primary{background:#065e56;color:white;border-color:#065e56;padding-inline:20px}
+label{font-size:14px;font-weight:600}input{width:100%;display:block;margin-top:4px;font-weight:400}
+.fields{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px;margin:20px 0}
+#name{overflow-wrap:anywhere;flex:1;min-width:150px}h2{margin:0;font-size:22px}
+#stats{background:#112f33;color:white;border-radius:12px;padding:18px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#stats b{display:block;font-size:26px}#stats span{font-size:13px;color:#d5e8e6}
+#strip{display:flex;gap:4px;height:36px;margin:20px 0 6px}
+#strip i{flex:1;border-radius:3px;background:#209884}#strip .missing{background:repeating-linear-gradient(135deg,#ffdcd2 0 4px,#bd4323 4px 7px)}
+#ranges{max-height:260px;overflow:auto;padding-left:24px;font:15px/1.8 monospace;overflow-wrap:anywhere}
+#error{color:#9b2f12;font-weight:600}summary{cursor:pointer}
+@media(max-width:650px){.fields,#stats{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/-1}body{padding:16px}}
+</style>
+<header><strong>FrameManifest</strong><small>OFFLINE &nbsp; / &nbsp; SEQUENCE INSPECTOR</small></header>
+<h1>Find missing frames.</h1>
+<p>Choose PNG files from one folder. Only filenames are read. Your artwork stays on this device.</p>
+<section>
+<nav><button class="primary" id="pick">Choose PNG files</button><input type="file" accept=".png" multiple id="files" hidden style="display:none">
+<span id="name"></span><button id="demo">Reset demo</button></nav>
+<form id="form">
+<div class="fields">
+<label>Filename prefix<input id="prefix" autocomplete="off"></label>
+<label>Digits<input id="digits" type="number" required min="1" max="10"></label>
+<label>First<input id="first" type="number" required min="0"></label>
+<label>Last<input id="last" type="number" required min="0"></label>
+<label>FPS<input id="fps" type="number" required min="1" max="1000"></label>
+</div>
+<div class="row"><small>Enter the planned range, including any missing first or last frames.</small><button type="submit">Check range</button></div>
+</form><div role="alert" id="error"></div>
+</section>
+<section id="results" aria-live="polite">
+<div id="stats"></div><div id="strip" aria-hidden="true"></div>
+<small id="legend"></small>
+<h2 style="margin-top:24px" id="headline"></h2>
+<ul id="ranges"></ul>
+<nav><button id="save" class="primary">Save repair list</button><button id="manifest">Save sequence.json</button></nav>
+</section>
+<details><summary>What does this check?</summary>
+<p>Each expected name uses the exact prefix, zero-padded number and lowercase .png. Other names are ignored. The first selected numbered file suggests a pattern. A filename alone cannot confirm that an image opens or has transparency. Save sequence.json alongside the PNGs and run <code>framemanifest sequence.json</code> to decode them. The generated timeline starts at 1, independent of file numbering. The limit is 100,000 frames.</p></details>
+<script id="core">
+function suggest(names){
+  for(const name of names){
+    const match=/^(.*?)([0-9]{1,10})\.png$/.exec(name);
+    if(!match) continue;
+    const prefix=match[1], digits=match[2].length;
+    let first=Number(match[2]), last=first;
+    for(const file of names){
+      const n=file.slice(prefix.length,-4);
+      if(file.startsWith(prefix)&&file.endsWith(".png")&&n.length===digits&&/^\d+$/.test(n)){
+        first=Math.min(first,Number(n));last=Math.max(last,Number(n));
+      }
+    }
+    return {prefix,digits,first,last,fps:24};
+  }
+  throw Error("Choose numbered files such as shot_0001.png.");
+}
+function inspect(names,{prefix,digits,first,last,fps}){
+  if(/[\\/:]/.test(prefix)) throw Error("Enter a filename prefix without a folder path.");
+  if(![digits,first,last,fps].every(Number.isSafeInteger)||digits<1||digits>10||
+     first<0||last<first||last>=10**digits||last-first>=100000||fps<1||fps>1000)
+    throw Error("Check the range, padding and FPS. Use at most 100,000 frames.");
+  const found=new Set(names),files=[],gaps=[],missing=[],bins=[];
+  const frames=last-first+1,step=Math.ceil(frames/60);
+  for(let i=0;i<frames;i++){
+    const n=first+i,file=prefix+String(n).padStart(digits,"0")+".png";
+    files.push(file);
+    if(i%step===0)bins.push(false);
+    if(found.has(file))continue;
+    bins[bins.length-1]=true;
+    missing.push(file);
+    const prev=gaps[gaps.length-1];
+    if(prev&&prev.end===n-1){prev.end=n;prev.to=file}
+    else gaps.push({start:n,end:n,from:file,to:file});
+  }
+  return {missing,gaps,bins,ignored:names.length-frames+missing.length,
+    manifest:{fps,frames,assets:{render:{files}},shots:[{id:"render",start:1,end:frames,assets:["render"]}]}};
+}
+</script>
+<script>
+const el=id=>document.getElementById(id);
+let names=[],report;
+function invalidate(){report=null;el("results").hidden=true;el("error").textContent=""}
+function refresh(){
+  invalidate();
+  try{
+    const settings={prefix:el("prefix").value};
+    for(const k of ["digits","first","last","fps"])settings[k]=el(k).valueAsNumber;
+    report=inspect(names,settings);
+    const {missing,gaps,bins,ignored,manifest:{frames,fps}}=report;
+    const stats=el("stats");stats.replaceChildren();
+    for(const [title,value] of [["Expected",frames],["Found",frames-missing.length],["Missing",missing.length],["Seconds",(frames/fps).toFixed(2)]]){
+      const box=document.createElement("span"),b=document.createElement("b");
+      b.textContent=value;box.append(b,title);stats.append(box);
+    }
+    el("strip").replaceChildren(...bins.map(m=>{const i=document.createElement("i");if(m)i.className="missing";return i}));
+    el("legend").textContent="Stripes mark intervals with missing names. Ignored files: "+ignored;
+    el("headline").textContent=gaps.length?"Missing ranges ("+gaps.length+")":"All expected filenames present";
+    const list=el("ranges");list.replaceChildren();
+    for(const gap of gaps.slice(0,100)){
+      const li=document.createElement("li");li.textContent=gap.from+(gap.end>gap.start?" through "+gap.to:"");list.append(li);
+    }
+    if(gaps.length>100)list.append("Showing 100 ranges. Save the full repair list below.");
+    el("save").hidden=!missing.length;el("results").hidden=false;
+  }catch(e){el("error").textContent=e.message}
+}
+function loadNames(input,demo=false){
+  invalidate();names=input;el("name").textContent=demo?"Demo / 24 planned frames":names.length+" files selected";
+  try{
+    const settings=suggest(names);
+    if(demo)settings.last=24;
+    for(const [key,value] of Object.entries(settings))el(key).value=value;
+    refresh();
+  }catch(e){el("error").textContent=e.message}
+}
+function demo(){loadNames(Array.from({length:24},(_,i)=>i+1).filter(n=>![7,8,9,19,24].includes(n)).map(n=>"walk_"+String(n).padStart(4,"0")+".png"),true)}
+function save(name,text){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+el("pick").onclick=()=>el("files").click();
+el("files").onchange=e=>{if(e.target.files.length)loadNames(Array.from(e.target.files,f=>f.name));e.target.value=""};
+el("form").oninput=invalidate;
+el("form").onsubmit=e=>{e.preventDefault();refresh()};
+el("save").onclick=()=>save("missing-frames.txt",report.missing.join("\n")+"\n");
+el("manifest").onclick=()=>save("sequence.json",JSON.stringify(report.manifest,null,2));
+el("demo").onclick=demo;demo();
+</script>
+</html>

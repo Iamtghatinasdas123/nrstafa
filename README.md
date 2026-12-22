@@ -2,7 +2,21 @@
 
 Catch broken PNG exports before they reach compositing. FrameManifest checks the files an animator intended to deliver, including frames missing from the end of a render. It also checks cutout transparency and the order of shots in a single edit.
 
-**Python 3.10+ Ã‚Â· Pillow Ã‚Â· MIT Ã‚Â· Runs locally**
+**Offline browser inspector | Python 3.10+ | MIT**
+
+## Try the interactive demo
+
+[Download FrameManifest.html](https://github.com/Iamtghatinasdas123/nrstafa/raw/refs/heads/main/FrameManifest.html) and open it in a browser. If the source opens as text, save the file with the .html extension. No server or installation is required.
+
+![Demo showing 19 of 24 expected files and three missing ranges](preview.png)
+
+The sample has three missing ranges. Save the repair list to see exactly which five frames need another render. Then select numbered PNGs from one folder. Set the planned first and last numbers yourself if the export stopped early. Review the ignored count for files outside your pattern.
+
+The browser reads filenames only. It checks one prefix and one padding width at a time, up to 100,000 frames. Save sequence.json alongside your artwork and use the Python command below to check the actual image data. The generated file lists every expected name, including missing ones. Add size or cutout settings for stricter checks.
+
+## Check an existing manifest
+
+After installing the package, run `framemanifest path/to/sequence.json --html review.html`. The report identifies missing or unreadable files. It also checks the timing of any shots defined in the manifest.
 
 ## Try it in a fresh checkout
 
@@ -72,3 +86,17 @@ The command exits with 0 on success, 1 on validation findings and 2 for input or
 [Browse open tasks](https://github.com/Iamtghatinasdas123/nrstafa/issues) or read the [change history](CHANGELOG.md).
 
 Run `python -m unittest -v` from the checkout. See [contributing](CONTRIBUTING.md) for example tasks and the review process.
+
+## Check every commit
+
+For projects using [pre-commit](https://pre-commit.com/), add this entry under repos in .pre-commit-config.yaml. Replace REVISION with the full commit SHA of the FrameManifest version you reviewed, and change the manifest path to match your project.
+
+```yaml
+- repo: https://github.com/Iamtghatinasdas123/nrstafa
+  rev: REVISION
+  hooks:
+    - id: framemanifest
+      args: [exports/scene.json]
+```
+
+Run `pre-commit run framemanifest --all-files` to check your setup. The hook always checks the specified manifest so a change to an image alone triggers validation. For large sequences consider running the check in CI instead of on each local commit.

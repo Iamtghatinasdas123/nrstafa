@@ -1,0 +1,7 @@
+- id: framemanifest
+  name: Validate animation handoff
+  entry: framemanifest
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: [scene.json]
