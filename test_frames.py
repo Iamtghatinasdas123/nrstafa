@@ -102,3 +102,15 @@ class TestHandoff(unittest.TestCase):
             self.assertEqual(report["ok"], status == 0)
             if status == 2:
                 self.assertIn("duplicate key", str(report))
+
+    def test_animated_png_is_rejected(self):
+        first = Image.new("RGBA", (128, 128))
+        first.paste((255, 0, 0, 255), (0, 0, 64, 128))
+        second = Image.new("RGBA", (128, 128))
+        second.paste((0, 0, 255, 255), (64, 0, 128, 128))
+        first.save(
+            self.png, save_all=True, append_images=[second], duration=100, loop=0
+        )
+        self.check("expected a single PNG up to 40 megapixels")
+        first.save(self.png)
+        self.assertEqual(validate(self.data, self.root), [])
