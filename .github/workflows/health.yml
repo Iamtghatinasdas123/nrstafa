@@ -1,0 +1,34 @@
+name: Project health
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/health.yml']
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/ossf/criticality_score/v2/cmd/criticality_score@0e76c6a99d865dddcbd89dff4117f0a54b1abfb8
+      - name: Collect public GitHub signals with default scoring
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          criticality_score -depsdev-disable "https://github.com/$GITHUB_REPOSITORY" | tee score.txt
+          grep -E 'score: [0-9]' score.txt
+          echo '### OpenSSF criticality score (deps.dev disabled)' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' score.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-health
+          path: score.txt
